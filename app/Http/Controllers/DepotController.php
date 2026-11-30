@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Depot;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class DepotController extends Controller
 {
@@ -156,7 +157,7 @@ class DepotController extends Controller
 
         $depot = $query->firstOrFail();
 
-        if (!$depot->is_approved && (!auth()->check() || (auth()->user()->role !== 'dinkes' && auth()->id() !== $depot->user_id))) {
+        if (!$depot->is_approved && (!Auth::check() || (Auth::user()->role !== 'dinkes' && Auth::id() !== $depot->user_id))) {
             abort(404);
         }
 

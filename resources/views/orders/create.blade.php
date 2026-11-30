@@ -172,9 +172,9 @@
             <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Lokasi / Depot</span>
                 <div class="flex items-center gap-3">
-                    <img src="{{ $depot->cover_image }}" 
+                    <img src="{{ $depot->cover_image ? (str_starts_with($depot->cover_image, 'http') ? $depot->cover_image : asset($depot->cover_image)) : asset('images/images.jpg') }}" 
                          alt="{{ $depot->name }}" 
-                         onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1550989460-0adf9ea622e2?auto=format&fit=crop&w=800&q=80';"
+                         onerror="this.onerror=null; this.src='{{ asset('images/images.jpg') }}';"
                          class="w-14 h-14 rounded-2xl object-cover">
                     <div>
                         <h3 class="text-sm font-bold text-slate-900">{{ $depot->name }}</h3>

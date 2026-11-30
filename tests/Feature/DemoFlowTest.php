@@ -27,7 +27,10 @@ class DemoFlowTest extends TestCase
         $this->get('/depot/register')->assertStatus(200);
         $this->get('/dinkes/login')->assertStatus(200);
         $this->get('/lapor')->assertStatus(200);
-        $this->get('/antrean')->assertStatus(200);
+        $antreanPage = $this->get('/antrean');
+        $antreanPage->assertStatus(200);
+        $antreanPage->assertSee('Cek Ulasan');
+        $antreanPage->assertSee('Beri Ulasan');
 
         // 1. Warga Login
         $res = $this->post('/authenticate', [
@@ -49,8 +52,11 @@ class DemoFlowTest extends TestCase
         $firstDepot = $viewDepots->first();
         $this->assertEquals('mitra@galonku.com', $firstDepot->user->email);
 
-        // 3. Warga Lihat Profil DAMIU
-        $this->get('/depots/' . $firstDepot->slug)->assertStatus(200);
+        // 3. Warga Lihat Profil DAMIU (hanya tampil daftar ulasan & total bintang, tidak bisa menulis ulasan di sini)
+        $depotDetail = $this->get('/depots/' . $firstDepot->slug);
+        $depotDetail->assertStatus(200);
+        $depotDetail->assertDontSee('Tulis Ulasan Anda');
+        $depotDetail->assertSee('Ulasan & Rating Higienitas', false);
 
         // 4. Warga Pesan Refill Pickup
         $product = $firstDepot->products()->firstOrFail();
@@ -100,6 +106,12 @@ class DemoFlowTest extends TestCase
         // Tes PIN benar -> SELESAI
         $this->post("/depot/order/{$order->id}/finish", ['pin' => $order->pickup_pin])->assertSessionHas('success');
         $this->assertEquals('SELESAI', $order->fresh()->status);
+
+        // Pastikan popup ulasan muncul di halaman tracking ketika pesanan SELESAI
+        $trackDone = $this->get('/order/track/' . $order->order_number);
+        $trackDone->assertStatus(200);
+        $trackDone->assertSee('reviewPopupModal');
+        $trackDone->assertSee('Beri Ulasan untuk Depot');
 
         // 6. Depot Upload Ulang Dokumen Perpanjangan Sertifikasi
         $this->post('/depot/cert/upload', [

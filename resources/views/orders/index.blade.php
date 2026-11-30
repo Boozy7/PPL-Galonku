@@ -39,7 +39,51 @@
 
     <!-- Orders Cards List -->
     @if($orders->isNotEmpty())
-        <div class="space-y-5 mb-10">
+        @php
+            $countAll = $orders->count();
+            $countReceived = $orders->where('status', 'DITERIMA')->count();
+            $countProcessing = $orders->where('status', 'SEDANG_DIISI')->count();
+            $countReady = $orders->where('status', 'SIAP_DIAMBIL')->count();
+            $countDone = $orders->where('status', 'SELESAI')->count();
+        @endphp
+
+        <!-- Status Category Tabs -->
+        <div class="flex flex-wrap items-center gap-2 mb-6 bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm">
+            <button type="button" onclick="filterOrdersByStatus('ALL')" data-tab="ALL"
+                    class="order-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-slate-900 text-white shadow-sm">
+                <span>Semua</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-white/20">{{ $countAll }}</span>
+            </button>
+            <button type="button" onclick="filterOrdersByStatus('DITERIMA')" data-tab="DITERIMA"
+                    class="order-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:bg-sky-50 hover:text-sky-800">
+                <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                <span>Pesanan Diterima</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-sky-100 text-sky-800">{{ $countReceived }}</span>
+            </button>
+            <button type="button" onclick="filterOrdersByStatus('SEDANG_DIISI')" data-tab="SEDANG_DIISI"
+                    class="order-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:bg-amber-50 hover:text-amber-800">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>Sedang Diproses</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-amber-100 text-amber-800">{{ $countProcessing }}</span>
+            </button>
+            <button type="button" onclick="filterOrdersByStatus('SIAP_DIAMBIL')" data-tab="SIAP_DIAMBIL"
+                    class="order-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:bg-emerald-50 hover:text-emerald-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Siap Diambil</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-emerald-100 text-emerald-800">{{ $countReady }}</span>
+            </button>
+            <button type="button" onclick="filterOrdersByStatus('SELESAI')" data-tab="SELESAI"
+                    class="order-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                <span>✓ Selesai</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-slate-200 text-slate-700">{{ $countDone }}</span>
+            </button>
+        </div>
+
+        <div id="emptyTabMessage" class="hidden bg-white rounded-3xl p-8 text-center border border-dashed border-slate-200 mb-10">
+            <p class="text-sm font-bold text-slate-700">Belum ada tiket pesanan pada kategori status ini.</p>
+        </div>
+
+        <div class="space-y-5 mb-10" id="ordersListContainer">
             @foreach($orders as $order)
                 @php
                     $isReady = $order->status === 'SIAP_DIAMBIL';
@@ -48,7 +92,7 @@
                     $isDone = $order->status === 'SELESAI';
                 @endphp
 
-                <div class="bg-white rounded-3xl border {{ $isReady ? 'border-emerald-300 ring-2 ring-emerald-100 shadow-lg' : 'border-slate-200/90 shadow-sm' }} overflow-hidden hover:shadow-md transition">
+                <div data-status="{{ $order->status }}" class="order-status-card bg-white rounded-3xl border {{ $isReady ? 'border-emerald-300 ring-2 ring-emerald-100 shadow-lg' : 'border-slate-200/90 shadow-sm' }} overflow-hidden hover:shadow-md transition">
                     
                     <!-- Card Top Strip -->
                     <div class="p-4 sm:p-5 {{ $isReady ? 'bg-emerald-50/80 border-b border-emerald-100' : 'bg-slate-50 border-b border-slate-100' }} flex flex-wrap items-center justify-between gap-3">
@@ -118,14 +162,31 @@
                                 <span class="text-base font-black font-mono tracking-wider text-amber-900">{{ $order->pickup_pin }}</span>
                             </div>
 
-                            <!-- Open Ticket Button -->
-                            <a href="{{ route('orders.track', $order->order_number) }}" 
-                               class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl {{ $isReady ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-900 hover:bg-brand-600 text-white' }} text-xs font-bold transition shadow-sm">
-                                <span>Buka Tiket Antrean</span>
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                </svg>
-                            </a>
+                            <!-- Action Buttons -->
+                            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                                @if($isDone)
+                                    @if($order->review && $order->depot)
+                                        <a href="{{ route('depots.show', $order->depot->slug) }}#review-{{ $order->review->id }}"
+                                           class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+                                            <span>★ Cek Ulasan</span>
+                                        </a>
+                                    @else
+                                        <a href="{{ route('orders.track', $order->order_number) }}"
+                                           class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-sm">
+                                            <span>★ Beri Ulasan</span>
+                                        </a>
+                                    @endif
+                                @endif
+
+                                <!-- Open Ticket Button -->
+                                <a href="{{ route('orders.track', $order->order_number) }}" 
+                                   class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl {{ $isReady ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-900 hover:bg-brand-600 text-white' }} text-xs font-bold transition shadow-sm">
+                                    <span>Buka Tiket Antrean</span>
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                    </svg>
+                                </a>
+                            </div>
                         </div>
                     </div>
 
@@ -184,3 +245,40 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    function filterOrdersByStatus(status) {
+        const cards = document.querySelectorAll('.order-status-card');
+        const emptyMsg = document.getElementById('emptyTabMessage');
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            if (status === 'ALL' || card.dataset.status === status) {
+                card.classList.remove('hidden');
+                visibleCount++;
+            } else {
+                card.classList.add('hidden');
+            }
+        });
+
+        if (emptyMsg) {
+            if (visibleCount === 0) {
+                emptyMsg.classList.remove('hidden');
+            } else {
+                emptyMsg.classList.add('hidden');
+            }
+        }
+
+        document.querySelectorAll('.order-tab-btn').forEach(btn => {
+            if (btn.dataset.tab === status) {
+                btn.classList.add('bg-slate-900', 'text-white', 'shadow-sm');
+                btn.classList.remove('text-slate-600');
+            } else {
+                btn.classList.remove('bg-slate-900', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600');
+            }
+        });
+    }
+</script>
+@endpush

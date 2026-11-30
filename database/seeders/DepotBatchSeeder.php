@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Complaint;
 use App\Models\Depot;
 use App\Models\Order;
 use App\Models\Review;
@@ -245,8 +246,26 @@ class DepotBatchSeeder extends Seeder
         $defaultPassword = Hash::make('password123');
         $phOptions = [7.0, 7.1, 7.2, 7.3, 7.4];
 
-        DB::transaction(function () use ($defaultPassword, $phOptions) {
-            // Bersihkan data lama agar jumlah tepat 100 depot & 100 akun user role depot
+        $renewalIndices = [7, 15, 24, 36, 48, 61, 74, 88];
+        $problemIndices = [11, 20, 32, 44, 57, 69, 82];
+        $depotImages = [
+            '/images/depots/depot-5.jpg',
+            '/images/depots/depot-1.jpg',
+            '/images/depots/depot-2.jpg',
+            '/images/depots/depot-3.jpg',
+            '/images/depots/depot-4.jpg',
+            '/images/depots/depot-6.jpg',
+            '/images/depots/depot-7.jpg',
+            '/images/depots/depot-8.jpg',
+            '/images/images.jpg',
+        ];
+        $seededDepots = [];
+
+        DB::transaction(function () use ($defaultPassword, $phOptions, $renewalIndices, $problemIndices, $depotImages, &$seededDepots) {
+            // Bersihkan data lama agar jumlah tepat dan seeder bersifat idempotent
+            Complaint::query()->delete();
+            Review::query()->delete();
+            Order::query()->delete();
             WaterProduct::query()->delete();
             Depot::query()->delete();
             User::where('role', 'depot')->delete();
@@ -266,7 +285,10 @@ class DepotBatchSeeder extends Seeder
                 );
                 $coords = $this->resolveDepotCoordinates($i, $canonicalMapsUrl);
 
-                $tdsPpm = 18 + (($i * 7) % 31); // 18 s/d 48 ppm
+                $isRenewal = in_array($i, $renewalIndices, true);
+                $isProblem = in_array($i, $problemIndices, true);
+
+                $tdsPpm = $isProblem ? (320 + (($i * 7) % 60)) : (18 + (($i * 7) % 31));
                 $phLevel = $phOptions[($i - 1) % count($phOptions)]; // 7.0 s/d 7.4
                 $slhsCode = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
                 $phoneSuffix = str_pad((string) (10000000 + ($i * 7919) % 89999999), 8, '0', STR_PAD_LEFT);
@@ -278,6 +300,12 @@ class DepotBatchSeeder extends Seeder
                     'password' => $defaultPassword,
                     'role' => 'depot',
                 ]);
+
+                $certStatus = $isRenewal ? 'PROSES_RENEWAL' : ($isProblem ? 'BELUM_TERSERTIFIKASI' : 'AKTIF');
+                $isCertified = !$isRenewal && !$isProblem;
+                $certNotes = $isRenewal
+                    ? 'Pengajuan perpanjangan sertifikat SLHS dan hasil uji lab berkala 6 bulanan.'
+                    : ($isProblem ? 'Badge SLHS ditangguhkan sementara oleh Dinkes Surabaya karena parameter TDS/mikrobiologi perlu uji ulang.' : null);
 
                 // 2. Buat data Depot terhubung ke user_id dengan koordinat jalan asli daratan Surabaya
                 $depot = Depot::create([
@@ -294,30 +322,34 @@ class DepotBatchSeeder extends Seeder
                     'whatsapp' => '62812' . $phoneSuffix,
                     'open_hours' => $item['hours'],
                     'is_open' => true,
-                    'rating' => round(4.5 + (($i % 6) * 0.1), 1),
+                    'rating' => $isProblem ? 3.6 : round(4.5 + (($i % 6) * 0.1), 1),
                     'review_count' => 25 + ($i * 3),
-                    'cover_image' => 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?auto=format&fit=crop&w=800&q=80',
-                    'is_certified' => true,
-                    'slhs_number' => "SLHS-3578/{$slhsCode}/DINKES-SBY/2026",
+                    'cover_image' => $depotImages[($i - 1) % count($depotImages)],
+                    'is_certified' => $isCertified,
+                    'is_approved' => true,
+                    'slhs_number' => $isCertified ? "SLHS-3578/{$slhsCode}/DINKES-SBY/2026" : null,
                     'dinkes_region' => 'Dinas Kesehatan Kota Surabaya',
                     'issued_date' => '12 Januari 2026',
                     'expiry_date' => '12 Januari 2029',
-                    'grade' => 'A (Sangat Baik)',
-                    'certification_status' => 'AKTIF',
+                    'grade' => $isProblem ? 'C (Perlu Pembinaan)' : 'A (Sangat Baik)',
+                    'certification_status' => $certStatus,
+                    'certificate_notes' => $certNotes,
                     'last_tested_date' => '01 Oktober 2026',
                     'lab_name' => 'Balai Besar Laboratorium Kesehatan (BBLK) Surabaya',
                     'tds_ppm' => $tdsPpm,
                     'ph_level' => $phLevel,
                     'ecoli_status' => 'Negatif (0 CFU/100ml)',
-                    'coliform_status' => 'Negatif (0 CFU/100ml)',
-                    'is_lab_passed' => true,
+                    'coliform_status' => $isProblem ? 'Perlu Uji Ulang (2 CFU/100ml)' : 'Negatif (0 CFU/100ml)',
+                    'is_lab_passed' => !$isProblem,
                     'new_gallon_fee' => 35000,
                     'facilities' => [
                         $item['tagline'],
                         $item['note'],
-                        'Sertifikasi SLHS Dinkes Surabaya Aktif',
+                        $isCertified ? 'Sertifikasi SLHS Dinkes Surabaya Aktif' : 'Menunggu Verifikasi / Uji Ulang Dinkes',
                     ],
                 ]);
+
+                $seededDepots[$i] = $depot;
 
                 // 3. Tambahkan minimal 2 produk default
                 WaterProduct::create([
@@ -338,27 +370,153 @@ class DepotBatchSeeder extends Seeder
                     'tds_avg' => max(12, $tdsPpm - 10),
                 ]);
 
-                if ($i === 1) {
-                    Order::create([
-                        'order_number' => 'MINUM-SBY-001',
-                        'queue_number' => '#A-01',
+                // 4. Dummy Ulasan Warga (SCRUM-60) di SETIAP depot agar semua profil depot selalu terisi ulasan
+                $reviewerPools = [
+                    ['user' => 'Rina Kusuma', 'rating' => $isProblem ? 3 : 5, 'comment' => $isProblem ? 'Air agak keruh kemarin sore, semoga filter segera dibersihkan.' : 'Airnya jernih dan segar, galon selalu disikat bersih dan disterilkan UV sebelum diisi.'],
+                    ['user' => 'Hendra Wijaya', 'rating' => $isProblem ? 4 : 5, 'comment' => 'Antrean cepat lewat website, tinggal datang tunjukkan PIN langsung angkut.'],
+                    ['user' => 'Siti Aminah', 'rating' => $isProblem ? 3 : 4, 'comment' => $isProblem ? 'Pelayanan ramah, tapi rasa air sedikit berbeda dari biasanya.' : 'Rasa air RO-nya enteng dan tidak bau kaporit. Lokasi gampang dicari.'],
+                ];
+                $reviewCountForDepot = ($i % 2 === 0) ? 2 : 3;
+                foreach (array_slice($reviewerPools, 0, $reviewCountForDepot) as $rev) {
+                    Review::create([
                         'depot_id' => $depot->id,
-                        'customer_name' => 'Warga Surabaya',
-                        'customer_phone' => '0812-3456-7890',
-                        'water_product_name' => 'Air Mineral Standar',
-                        'water_type' => 'mineral',
-                        'unit_price' => 6000,
-                        'quantity' => 2,
-                        'gallon_option' => 'bring_own',
-                        'gallon_fee' => 0,
-                        'total_amount' => 12000,
-                        'pickup_time_estimated' => '15 Menit lagi',
-                        'pickup_pin' => '4921',
-                        'status' => 'SEDANG_DIISI',
-                        'notes' => 'Tolong disemprot ozon tutupnya ya mas',
+                        'user_name' => $rev['user'],
+                        'rating' => $rev['rating'],
+                        'clarity_rating' => $rev['rating'],
+                        'taste_rating' => $rev['rating'],
+                        'cleanliness_rating' => $isProblem ? 3 : 5,
+                        'service_rating' => $rev['rating'],
+                        'comment' => $rev['comment'],
+                        'is_verified_purchase' => true,
+                    ]);
+                }
+
+                // 5. Dummy Tiket Antrean Berbagai Status & Riwayat di Depot Demo #1 (SCRUM-56, SCRUM-62, SCRUM-66)
+                if ($i === 1) {
+                    $dummyOrders = [
+                        ['num' => 'MINUM-SBY-001', 'q' => '#A-01', 'name' => 'Warga Surabaya', 'phone' => '0812-3456-7890', 'prod' => 'Air Mineral Standar', 'type' => 'mineral', 'price' => 6000, 'qty' => 2, 'pin' => '4921', 'status' => 'SELESAI', 'mins' => 180, 'reviewed' => true, 'rating' => 5, 'rev_comment' => 'Sudah ambil galon pakai PIN, air segar dan tutup tersegel rapi!'],
+                        ['num' => 'MINUM-SBY-002', 'q' => '#A-02', 'name' => 'Ibu Kartini', 'phone' => '0813-5566-7788', 'prod' => 'Air RO Ultra-Pure', 'type' => 'ro', 'price' => 8000, 'qty' => 3, 'pin' => '3184', 'status' => 'SELESAI', 'mins' => 130, 'reviewed' => true, 'rating' => 5, 'rev_comment' => 'Air RO-nya jernih banget, antrean lancar tanpa tunggu lama di depot.'],
+                        ['num' => 'MINUM-SBY-003', 'q' => '#A-03', 'name' => 'Pak Joko Susilo', 'phone' => '0856-9012-3344', 'prod' => 'Air Mineral Standar', 'type' => 'mineral', 'price' => 6000, 'qty' => 4, 'pin' => '7520', 'status' => 'SELESAI', 'mins' => 95, 'reviewed' => false],
+                        ['num' => 'MINUM-SBY-004', 'q' => '#A-04', 'name' => 'Andi Pratama', 'phone' => '0821-4455-6677', 'prod' => 'Air RO Ultra-Pure', 'type' => 'ro', 'price' => 8000, 'qty' => 2, 'pin' => '6049', 'status' => 'SIAP_DIAMBIL', 'mins' => 45, 'reviewed' => false],
+                        ['num' => 'MINUM-SBY-005', 'q' => '#A-05', 'name' => 'Dewi Lestari', 'phone' => '0815-8899-0011', 'prod' => 'Air Mineral Standar', 'type' => 'mineral', 'price' => 6000, 'qty' => 2, 'pin' => '8293', 'status' => 'SEDANG_DIISI', 'mins' => 20, 'reviewed' => false],
+                        ['num' => 'MINUM-SBY-006', 'q' => '#A-06', 'name' => 'Bagus Santoso', 'phone' => '0817-2233-4455', 'prod' => 'Air RO Ultra-Pure', 'type' => 'ro', 'price' => 8000, 'qty' => 1, 'pin' => '5174', 'status' => 'DITERIMA', 'mins' => 5, 'reviewed' => false],
+                    ];
+                    foreach ($dummyOrders as $do) {
+                        $createdOrder = Order::create([
+                            'order_number' => $do['num'],
+                            'queue_number' => $do['q'],
+                            'depot_id' => $depot->id,
+                            'customer_name' => $do['name'],
+                            'customer_phone' => $do['phone'],
+                            'water_product_name' => $do['prod'],
+                            'water_type' => $do['type'],
+                            'unit_price' => $do['price'],
+                            'quantity' => $do['qty'],
+                            'gallon_option' => 'bring_own',
+                            'gallon_fee' => 0,
+                            'total_amount' => $do['price'] * $do['qty'],
+                            'pickup_time_estimated' => '15-30 Menit Lagi',
+                            'pickup_pin' => $do['pin'],
+                            'status' => $do['status'],
+                            'notes' => 'Tolong disemprot ozon tutupnya ya mas',
+                            'created_at' => now()->subMinutes($do['mins']),
+                            'updated_at' => now()->subMinutes(max(1, $do['mins'] - 10)),
+                        ]);
+
+                        if (!empty($do['reviewed'])) {
+                            Review::create([
+                                'depot_id' => $depot->id,
+                                'order_id' => $createdOrder->id,
+                                'user_name' => $do['name'],
+                                'rating' => $do['rating'],
+                                'clarity_rating' => $do['rating'],
+                                'taste_rating' => $do['rating'],
+                                'cleanliness_rating' => 5,
+                                'service_rating' => $do['rating'],
+                                'comment' => $do['rev_comment'],
+                                'is_verified_purchase' => true,
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            // 6. Dummy Aduan Kualitas Air dari Warga (SCRUM-70 & SCRUM-68) pada depot bermasalah
+            $dummyComplaints = [
+                ['idx' => 11, 'ticket' => 'DINKES-SBY-2026-KRH001', 'name' => 'Budi Santoso', 'phone' => '081233445566', 'type' => 'keruh', 'title' => 'Air Keruh / Mengandung Partikel Melayang', 'desc' => 'Saat dituang ke gelas bening, terlihat ada endapan putih halus dan air sedikit keruh.', 'status' => 'TERKIRIM_KE_DINKES', 'notes' => null],
+                ['idx' => 20, 'ticket' => 'DINKES-SBY-2026-BAU002', 'name' => 'Nurul Hidayah', 'phone' => '085788991122', 'type' => 'berbau', 'title' => 'Air Berbau (Anyir / Tanah / Klorin Menyengat)', 'desc' => 'Galon baru dibuka tercium bau kaporit cukup menyengat.', 'status' => 'TERKIRIM_KE_DINKES', 'notes' => null],
+                ['idx' => 32, 'ticket' => 'DINKES-SBY-2026-LMT003', 'name' => 'Agus Setiawan', 'phone' => '081900112233', 'type' => 'lumut', 'title' => 'Ditemukan Lumut / Endapan Kotoran di Galon', 'desc' => 'Bagian dasar galon tampak agak berlendir kehijauan setelah didiamkan 2 hari.', 'status' => 'SEDANG_INVESTIGASI', 'notes' => 'Tim Dinkes telah menerima laporan dan menjadwalkan pemeriksaan sanitasi depot.'],
+                ['idx' => 44, 'ticket' => 'DINKES-SBY-2026-BRS004', 'name' => 'Maya Sari', 'phone' => '082244556688', 'type' => 'berasa', 'title' => 'Rasa Air Aneh / Pahit / Asam', 'desc' => 'Air minum terasa sedikit pahit di tenggorokan, kemungkinan filter RO perlu diganti.', 'status' => 'INSPEKSI_LAPANGAN', 'notes' => 'Petugas sanitarian Dinkes Surabaya sedang melakukan pengambilan sampel TDS & mikrobiologi di lokasi.'],
+                ['idx' => 57, 'ticket' => 'DINKES-SBY-2026-SLS005', 'name' => 'Fajar Nugroho', 'phone' => '081377889900', 'type' => 'lainnya', 'title' => 'Keluhan Higienitas Sanitasi & Kebersihan Alat', 'desc' => 'Area pencucian galon terlihat kurang bersih dan keran pengisian belum rutin disterilkan.', 'status' => 'SELESAI', 'notes' => 'Pembinaan sanitasi selesai dilakukan, badge ditangguhkan sampai depot lulus uji lab ulang.'],
+            ];
+
+            foreach ($dummyComplaints as $dc) {
+                if (isset($seededDepots[$dc['idx']])) {
+                    Complaint::create([
+                        'ticket_number' => $dc['ticket'],
+                        'depot_id' => $seededDepots[$dc['idx']]->id,
+                        'reporter_name' => $dc['name'],
+                        'reporter_phone' => $dc['phone'],
+                        'issue_type' => $dc['type'],
+                        'issue_title' => $dc['title'],
+                        'description' => $dc['desc'],
+                        'purchase_date' => now()->subDays(2)->toDateString(),
+                        'status' => $dc['status'],
+                        'dinkes_notes' => $dc['notes'],
                     ]);
                 }
             }
+
+            // 7. Dummy 1 Pendaftar Depot Baru yang Menunggu ACC Dinkes (is_approved = false)
+            $pendingUser = User::create([
+                'name' => 'Calon Mitra Tirta Jaya',
+                'email' => 'calon.mitra@galonku.id',
+                'password' => $defaultPassword,
+                'role' => 'depot',
+            ]);
+            $pendingDepot = Depot::create([
+                'user_id' => $pendingUser->id,
+                'slug' => 'depo-tirta-jaya-gubeng-pending',
+                'name' => 'Depo Air Minum Tirta Jaya Gubeng',
+                'tagline' => 'Air Mineral & RO Filtrasi UV 8 Tahap',
+                'address' => 'Jl. Gubeng Kertajaya VII No. 25, Kec. Gubeng, Surabaya',
+                'district' => 'Gubeng',
+                'city' => 'Surabaya',
+                'lat' => -7.2785120,
+                'lng' => 112.7568420,
+                'phone' => '081299887766',
+                'whatsapp' => '6281299887766',
+                'open_hours' => '07:30 - 20:30 WIB • Setiap Hari',
+                'is_open' => true,
+                'is_certified' => false,
+                'is_approved' => false,
+                'certification_status' => 'BELUM_TERSERTIFIKASI',
+                'cover_image' => '/images/images.jpg',
+                'lab_name' => 'Balai Besar Laboratorium Kesehatan (BBLK) Surabaya',
+                'last_tested_date' => '10 November 2026',
+                'tds_ppm' => 24,
+                'ph_level' => 7.2,
+                'certificate_notes' => 'Pendaftaran depot baru lengkap dengan foto toko, titik peta lokasi, dan hasil uji lab BBLK.',
+                'facilities' => ['Filtrasi Multi-Stage & Sinar UV', 'Pencucian Galon Higienis'],
+            ]);
+
+            WaterProduct::create([
+                'depot_id' => $pendingDepot->id,
+                'name' => 'Air Mineral Standar',
+                'type' => 'mineral',
+                'price' => 6000,
+                'description' => 'Air mineral pegunungan steril melalui filtrasi mikro & sinar UV.',
+                'tds_avg' => 24,
+            ]);
+
+            WaterProduct::create([
+                'depot_id' => $pendingDepot->id,
+                'name' => 'Air RO Ultra-Pure',
+                'type' => 'ro',
+                'price' => 8000,
+                'description' => 'Air murni Reverse Osmosis (RO) membran 0.0001 mikron dengan TDS ekstra rendah.',
+                'tds_avg' => 14,
+            ]);
         });
     }
 }
