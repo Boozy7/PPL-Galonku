@@ -6,6 +6,7 @@ use App\Models\Depot;
 use App\Models\Order;
 use App\Models\WaterProduct;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 class OrderController extends Controller
@@ -95,6 +96,7 @@ class OrderController extends Controller
             'order_number' => $orderNumber,
             'queue_number' => $queueNumber,
             'depot_id' => $depot->id,
+            'user_id' => Auth::id(),
             'customer_name' => $validated['customer_name'],
             'customer_phone' => $validated['customer_phone'],
             'water_product_id' => $firstItem['product_id'] ?? null,
@@ -156,6 +158,11 @@ class OrderController extends Controller
     public function track(string $orderNumber)
     {
         $order = Order::with(['depot', 'review'])->where('order_number', $orderNumber)->firstOrFail();
+
+        if (Auth::check() && Auth::user()->role === 'user' && $order->user_id !== Auth::id()) {
+            abort(403, 'Anda tidak memiliki akses ke tiket antrean ini.');
+        }
+
         return view('orders.track', compact('order'));
     }
 
@@ -184,7 +191,9 @@ class OrderController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Order::with(['depot', 'review'])->orderBy('created_at', 'desc');
+        $query = Order::with(['depot', 'review'])
+            ->where('user_id', Auth::id())
+            ->orderBy('created_at', 'desc');
 
         // Pencarian berdasarkan nomor antrean atau nomor pesanan
         if ($search = $request->input('search')) {

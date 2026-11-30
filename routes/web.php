@@ -15,21 +15,39 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Homepage & Pemetaan Lokasi Depot
+// Homepage & Pemetaan Lokasi Depot (Publik / Guest boleh lihat detail saja)
 Route::get('/', [DepotController::class, 'index'])->name('home');
 Route::get('/depots', [DepotController::class, 'index'])->name('depots.index');
 Route::get('/depots/{slug}', [DepotController::class, 'show'])->name('depots.show');
 Route::get('/api/depots', [DepotController::class, 'apiDepots'])->name('api.depots');
-Route::post('/depots/{id}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
 
-// Pemesanan Refill Pickup & Pelacakan Antrean (SCRUM-62)
-Route::get('/antrean', [OrderController::class, 'index'])->name('orders.index');
-Route::get('/orders', [OrderController::class, 'index']);
-Route::get('/order/{depotId}', [OrderController::class, 'create'])->name('orders.create');
-Route::post('/order', [OrderController::class, 'store'])->name('orders.store');
-Route::get('/order/track/{orderNumber}', [OrderController::class, 'track'])->name('orders.track');
-Route::get('/api/orders/{orderNumber}/status', [OrderController::class, 'checkStatus'])->name('api.orders.status');
-Route::post('/order/track/{orderNumber}/advance', [OrderController::class, 'advanceStatus'])->name('orders.advance');
+// Akses File Upload Public Storage (Anti 403/404 Junction OneDrive di Windows)
+Route::get('/storage/{path}', function (string $path) {
+    $safePath = str_replace(['..', '\\'], ['', '/'], ltrim($path, '/'));
+    if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($safePath)) {
+        abort(404);
+    }
+    return \Illuminate\Support\Facades\Storage::disk('public')->response($safePath);
+})->where('path', '.*')->name('storage.public');
+
+// Fitur Pelanggan yang Wajib Login (Order, Cek Antrean, Ulasan, & Lapor Air)
+Route::middleware(['auth'])->group(function () {
+    Route::post('/depots/{id}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+
+    // Pemesanan Refill Pickup & Pelacakan Antrean (SCRUM-62)
+    Route::get('/antrean', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/order/{depotId}', [OrderController::class, 'create'])->name('orders.create');
+    Route::post('/order', [OrderController::class, 'store'])->name('orders.store');
+    Route::get('/order/track/{orderNumber}', [OrderController::class, 'track'])->name('orders.track');
+    Route::get('/api/orders/{orderNumber}/status', [OrderController::class, 'checkStatus'])->name('api.orders.status');
+    Route::post('/order/track/{orderNumber}/advance', [OrderController::class, 'advanceStatus'])->name('orders.advance');
+
+    // Kanal Pengaduan Kualitas Air ke Dinkes (SCRUM-70)
+    Route::get('/lapor', [ComplaintController::class, 'create'])->name('complaints.create');
+    Route::post('/lapor', [ComplaintController::class, 'store'])->name('complaints.store');
+    Route::get('/lapor/sukses/{ticket}', [ComplaintController::class, 'success'])->name('complaints.success');
+});
 
 // Autentikasi Customer, Mitra Depot, & Dinkes
 Route::get('/login', [AuthController::class, 'showUserLogin'])->name('login');
@@ -77,8 +95,3 @@ Route::middleware(['auth', 'role:dinkes'])->prefix('dinkes')->name('dinkes.')->g
     Route::post('/depot/{id}/revoke-badge', [DinkesDashboardController::class, 'revokeBadge'])->name('revoke_badge');
     Route::post('/depot/{id}/status', [DinkesDashboardController::class, 'updateDepotStatus'])->name('update_depot_status');
 });
-
-// Kanal Pengaduan Kualitas Air ke Dinkes (SCRUM-70)
-Route::get('/lapor', [ComplaintController::class, 'create'])->name('complaints.create');
-Route::post('/lapor', [ComplaintController::class, 'store'])->name('complaints.store');
-Route::get('/lapor/sukses/{ticket}', [ComplaintController::class, 'success'])->name('complaints.success');

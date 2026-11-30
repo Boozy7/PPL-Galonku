@@ -47,7 +47,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // 3. Warga / Consumer
-        User::updateOrCreate(
+        $wargaUser = User::updateOrCreate(
             ['email' => 'warga@example.com'],
             [
                 'name' => 'Warga Surabaya',
@@ -55,5 +55,8 @@ class DatabaseSeeder extends Seeder
                 'role' => 'user',
             ]
         );
+
+        // Hubungkan semua pesanan dummy ke akun warga@example.com agar akun lain punya antrean terpisah
+        \App\Models\Order::whereNull('user_id')->update(['user_id' => $wargaUser->id]);
     }
 }

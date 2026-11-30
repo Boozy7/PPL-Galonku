@@ -10,6 +10,11 @@ class Order extends Model
 {
     protected $guarded = ['id'];
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);

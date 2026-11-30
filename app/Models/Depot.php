@@ -14,6 +14,7 @@ class Depot extends Model
         'is_open' => 'boolean',
         'is_certified' => 'boolean',
         'is_approved' => 'boolean',
+        'is_rejected' => 'boolean',
         'is_lab_passed' => 'boolean',
         'rating' => 'float',
         'lat' => 'float',
