@@ -8,7 +8,8 @@
     <div>
         <!-- Card Image Header -->
         <div class="relative h-44 w-full overflow-hidden bg-slate-100">
-            <img src="{{ asset('images/images.jpg') }}"
+            <img src="{{ $depot->cover_image ? (str_starts_with($depot->cover_image, 'http') ? $depot->cover_image : asset($depot->cover_image)) : asset('images/images.jpg') }}"
+                 onerror="this.onerror=null; this.src='{{ asset('images/images.jpg') }}';"
                  alt="{{ $depot->name }}"
                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                  loading="lazy">

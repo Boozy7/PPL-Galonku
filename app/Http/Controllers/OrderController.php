@@ -155,7 +155,7 @@ class OrderController extends Controller
      */
     public function track(string $orderNumber)
     {
-        $order = Order::with('depot')->where('order_number', $orderNumber)->firstOrFail();
+        $order = Order::with(['depot', 'review'])->where('order_number', $orderNumber)->firstOrFail();
         return view('orders.track', compact('order'));
     }
 
@@ -184,7 +184,7 @@ class OrderController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Order::with('depot')->orderBy('created_at', 'desc');
+        $query = Order::with(['depot', 'review'])->orderBy('created_at', 'desc');
 
         // Pencarian berdasarkan nomor antrean atau nomor pesanan
         if ($search = $request->input('search')) {

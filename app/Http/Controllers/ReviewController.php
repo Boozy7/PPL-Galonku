@@ -16,6 +16,7 @@ class ReviewController extends Controller
         $depot = Depot::findOrFail($depotId);
 
         $validated = $request->validate([
+            'order_id' => 'nullable|exists:orders,id',
             'user_name' => 'required|string|max:100',
             'rating' => 'required|numeric|min:1|max:5',
             'clarity_rating' => 'nullable|integer|min:1|max:5',
@@ -25,8 +26,9 @@ class ReviewController extends Controller
             'comment' => 'required|string|max:1000',
         ]);
 
-        Review::create([
+        $review = Review::create([
             'depot_id' => $depot->id,
+            'order_id' => $validated['order_id'] ?? null,
             'user_name' => $validated['user_name'],
             'rating' => (int)$validated['rating'],
             'clarity_rating' => $validated['clarity_rating'] ?? (int)$validated['rating'],
@@ -46,7 +48,7 @@ class ReviewController extends Controller
             'review_count' => $count,
         ]);
 
-        return redirect()->route('depots.show', $depot->slug)
+        return redirect(route('depots.show', $depot->slug) . '#review-' . $review->id)
             ->with('review_success', 'Ulasan higienitas dan penilaian air Anda berhasil dikirim!');
     }
 }

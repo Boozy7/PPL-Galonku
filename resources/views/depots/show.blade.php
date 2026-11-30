@@ -337,93 +337,15 @@
                         </div>
                     @endif
 
-                    @if($errors->any())
-                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                            <ul class="list-disc pl-4 space-y-0.5">
-                                @foreach($errors->all() as $error)
-                                    <li>{{ $error }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
-
-                    <!-- Form Tulis Ulasan -->
-                    <form action="{{ route('reviews.store', $depot->id) }}" method="POST" class="space-y-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-100">
-                        @csrf
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Tulis Ulasan Anda</h3>
-
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Anda *</label>
-                            <input type="text" name="user_name" required
-                                   value="{{ old('user_name', auth()->user()->name ?? '') }}"
-                                   placeholder="Contoh: Budi Warga Surabaya"
-                                   class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Rating Keseluruhan *</label>
-                            <select name="rating" required
-                                    class="w-full px-3 py-2 text-xs font-bold text-amber-700 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                <option value="5" {{ old('rating', 5) == 5 ? 'selected' : '' }}>★★★★★ (5 - Sangat Higienis & Segar)</option>
-                                <option value="4" {{ old('rating') == 4 ? 'selected' : '' }}>★★★★☆ (4 - Baik & Bersih)</option>
-                                <option value="3" {{ old('rating') == 3 ? 'selected' : '' }}>★★★☆☆ (3 - Cukup)</option>
-                                <option value="2" {{ old('rating') == 2 ? 'selected' : '' }}>★★☆☆☆ (2 - Kurang)</option>
-                                <option value="1" {{ old('rating') == 1 ? 'selected' : '' }}>★☆☆☆☆ (1 - Buruk)</option>
-                            </select>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Kejernihan Air</label>
-                                <select name="clarity_rating" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white">
-                                    @for($r = 5; $r >= 1; $r--)
-                                        <option value="{{ $r }}" {{ old('clarity_rating', 5) == $r ? 'selected' : '' }}>{{ $r }} / 5 ★</option>
-                                    @endfor
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Rasa & Kesegaran</label>
-                                <select name="taste_rating" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white">
-                                    @for($r = 5; $r >= 1; $r--)
-                                        <option value="{{ $r }}" {{ old('taste_rating', 5) == $r ? 'selected' : '' }}>{{ $r }} / 5 ★</option>
-                                    @endfor
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Kebersihan Depot</label>
-                                <select name="cleanliness_rating" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white">
-                                    @for($r = 5; $r >= 1; $r--)
-                                        <option value="{{ $r }}" {{ old('cleanliness_rating', 5) == $r ? 'selected' : '' }}>{{ $r }} / 5 ★</option>
-                                    @endfor
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Pelayanan</label>
-                                <select name="service_rating" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white">
-                                    @for($r = 5; $r >= 1; $r--)
-                                        <option value="{{ $r }}" {{ old('service_rating', 5) == $r ? 'selected' : '' }}>{{ $r }} / 5 ★</option>
-                                    @endfor
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Komentar Ulasan *</label>
-                            <textarea name="comment" rows="2" required
-                                      placeholder="Ceritakan pengalaman isi ulang galon, kebersihan galon, & rasa airnya..."
-                                      class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">{{ old('comment') }}</textarea>
-                        </div>
-
-                        <button type="submit"
-                                class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition shadow-sm">
-                            Kirim Ulasan Higienitas
-                        </button>
-                    </form>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-brand-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Ulasan &amp; rating hanya dapat diberikan melalui popup setelah pesanan isi ulang galon Anda selesai.</span>
+                    </div>
 
                     <!-- Daftar Ulasan -->
                     <div class="space-y-3 max-h-96 overflow-y-auto pr-1">
                         @forelse($depot->reviews as $review)
-                            <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-1.5">
+                            <div id="review-{{ $review->id }}" class="scroll-mt-24 target:ring-2 target:ring-brand-500 target:bg-brand-50/40 p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-1.5 transition">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
                                         <div class="flex items-center gap-1.5 flex-wrap">
