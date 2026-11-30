@@ -20,17 +20,16 @@ class DemoFlowTest extends TestCase
         $this->seed();
         Storage::fake('public');
 
-        // 0. Pastikan seluruh halaman GET publik/login bisa dibuka (tidak 500)
+        // 0. Guest hanya bisa lihat beranda & detail depot, tidak bisa order / cek antrean / lapor (redirect ke /login)
         $this->get('/login')->assertStatus(200);
         $this->get('/register')->assertStatus(200);
         $this->get('/depot/login')->assertStatus(200);
         $this->get('/depot/register')->assertStatus(200);
         $this->get('/dinkes/login')->assertStatus(200);
-        $this->get('/lapor')->assertStatus(200);
-        $antreanPage = $this->get('/antrean');
-        $antreanPage->assertStatus(200);
-        $antreanPage->assertSee('Cek Ulasan');
-        $antreanPage->assertSee('Beri Ulasan');
+        $this->get('/')->assertStatus(200)->assertDontSee('Lapor Air')->assertDontSee('Cek Antrean');
+        $this->get('/lapor')->assertRedirect('/login');
+        $this->get('/antrean')->assertRedirect('/login');
+        $this->get('/order/1')->assertRedirect('/login');
 
         // 1. Warga Login
         $res = $this->post('/authenticate', [
@@ -40,6 +39,11 @@ class DemoFlowTest extends TestCase
         ]);
         $res->assertRedirect('/');
         $this->assertAuthenticated();
+
+        $antreanPage = $this->get('/antrean');
+        $antreanPage->assertStatus(200);
+        $antreanPage->assertSee('Cek Ulasan');
+        $antreanPage->assertSee('Beri Ulasan');
 
         // 2. Warga Buka List DAMIU -> Depot Demo #1 (mitra@galonku.com) harus di urutan paling atas
         $depotsPage = $this->get('/depots');
@@ -74,8 +78,19 @@ class DemoFlowTest extends TestCase
         $this->assertNotNull($order);
         $orderRes->assertRedirect('/order/track/' . $order->order_number);
 
-        $this->get('/order/track/' . $order->order_number)->assertStatus(200);
+        $this->get('/order/track/' . $order->order_number)->assertStatus(200)->assertDontSee('Simulasi Status');
         $this->get('/api/orders/' . $order->order_number . '/status')->assertStatus(200)->assertJson(['status' => 'DITERIMA']);
+
+        // Pastikan akun warga lain (warga2) tidak melihat antrean akun warga@example.com
+        $this->post('/logout');
+        $this->post('/register', [
+            'name' => 'Warga Dua',
+            'email' => 'warga2@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect('/');
+        $this->get('/antrean')->assertStatus(200)->assertSee('Belum Ada Antrean Aktif');
+        $this->get('/order/track/' . $order->order_number)->assertStatus(403);
 
         // 5. Pindah ke Akun Depot (mitra@galonku.com) & Trigger Status Pesanan + PIN
         $this->post('/logout');
@@ -221,13 +236,42 @@ class DemoFlowTest extends TestCase
         $wargaCheckBefore = $this->get('/depots')->viewData('depots');
         $this->assertFalse($wargaCheckBefore->contains('id', $newDepot->id));
 
-        // Dinkes Login & ACC Depot Baru
+        // Pastikan file upload (/storage/...) bisa diakses 200 OK (anti 403/404 Junction)
+        $this->get($newDepot->cover_image)->assertStatus(200);
+        $this->get($newDepot->certificate_document_path)->assertStatus(200);
+
+        // Dinkes Login -> Tolak Depot Baru -> Hilang dari antrean pending Dinkes
         $this->post('/logout');
         $this->post('/authenticate', [
             'email' => 'admin@dinkes.surabaya.go.id',
             'password' => 'password',
             'type' => 'dinkes',
         ]);
+        $this->post("/dinkes/depot/{$newDepot->id}/reject", ['rejection_reason' => 'Foto SLHS buram'])->assertSessionHas('error');
+        $this->assertTrue($newDepot->fresh()->is_rejected);
+        $this->assertFalse($this->get('/dinkes')->viewData('pendingRegistrations')->contains('id', $newDepot->id));
+
+        // Depot Baru login -> Lihat notif penolakan di /depot -> Unggah ulang sertifikat
+        $this->post('/logout');
+        $this->post('/authenticate', [
+            'email' => 'depotbaru@example.com',
+            'password' => 'password',
+            'type' => 'depot',
+        ]);
+        $this->get('/depot')->assertStatus(200)->assertSee('Ditolak Dinas Kesehatan')->assertSee('Foto SLHS buram');
+        $this->post('/depot/cert/upload', [
+            'certificate' => UploadedFile::fake()->createWithContent('slhs_baru.png', $validPng),
+        ])->assertSessionHas('success');
+        $this->assertFalse($newDepot->fresh()->is_rejected);
+
+        // Dinkes Login -> Muncul lagi di antrean -> ACC Depot Baru
+        $this->post('/logout');
+        $this->post('/authenticate', [
+            'email' => 'admin@dinkes.surabaya.go.id',
+            'password' => 'password',
+            'type' => 'dinkes',
+        ]);
+        $this->assertTrue($this->get('/dinkes')->viewData('pendingRegistrations')->contains('id', $newDepot->id));
         $this->post("/dinkes/depot/{$newDepot->id}/approve")->assertSessionHas('success');
         $this->assertTrue($newDepot->fresh()->is_approved);
         $this->assertTrue($newDepot->fresh()->is_certified);

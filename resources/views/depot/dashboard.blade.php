@@ -50,7 +50,16 @@
             {{ $errors->first() }}
         </div>
     @endif
-    @if(!$depot->is_approved)
+    @if($depot->is_rejected)
+        <div class="mb-6 bg-rose-50 text-rose-900 p-4 rounded-2xl text-xs sm:text-sm font-semibold border border-rose-300 flex items-start gap-3 shadow-sm">
+            <svg class="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+                <p class="font-extrabold text-rose-900">Pengajuan Verifikasi / Pendaftaran Depot Ditolak Dinas Kesehatan</p>
+                <p class="text-xs text-rose-800 mt-0.5">{{ $depot->certificate_notes ?? 'Dokumen sertifikasi tidak memenuhi syarat.' }}</p>
+                <p class="text-xs text-rose-700 mt-1">Silakan perbaiki dan <strong>unggah ulang dokumen hasil uji lab / sertifikat SLHS</strong> di panel <em>Sertifikasi &amp; Hasil Uji Lab</em> sebelah kiri agar dapat diperiksa kembali oleh Dinkes.</p>
+            </div>
+        </div>
+    @elseif(!$depot->is_approved)
         <div class="mb-6 bg-amber-50 text-amber-900 p-4 rounded-2xl text-xs sm:text-sm font-semibold border border-amber-300 flex items-center gap-3 shadow-sm">
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping flex-shrink-0"></span>
             <div>

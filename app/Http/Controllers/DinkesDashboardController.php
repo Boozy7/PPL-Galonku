@@ -24,15 +24,17 @@ class DinkesDashboardController extends Controller
             return [2, 0, $d->name];
         };
 
-        // 1. Pendaftaran Depot Baru yang Menunggu ACC Dinkes (is_approved = false)
+        // 1. Pendaftaran Depot Baru yang Menunggu ACC Dinkes (is_approved = false dan belum ditolak)
         $pendingRegistrations = Depot::with('user')
             ->where('is_approved', false)
+            ->where('is_rejected', false)
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // 2. Permohonan Perpanjangan / Verifikasi Ulang Dokumen Lab (is_approved = true & status belum AKTIF)
+        // 2. Permohonan Perpanjangan / Verifikasi Ulang Dokumen Lab (is_approved = true & status belum AKTIF & belum ditolak)
         $pendingRenewals = Depot::with('user')
             ->where('is_approved', true)
+            ->where('is_rejected', false)
             ->whereIn('certification_status', ['PROSES_RENEWAL', 'BELUM_TERSERTIFIKASI'])
             ->get()
             ->sortBy($prioritySort)
@@ -130,6 +132,7 @@ class DinkesDashboardController extends Controller
         $depot = Depot::findOrFail($id);
 
         $depot->is_approved = true;
+        $depot->is_rejected = false;
         $depot->is_certified = true;
         $depot->is_lab_passed = true;
         $depot->certification_status = 'AKTIF';
@@ -154,11 +157,12 @@ class DinkesDashboardController extends Controller
         $depot = Depot::findOrFail($id);
 
         $depot->is_certified = false;
+        $depot->is_rejected = true;
         $depot->certification_status = 'BELUM_TERSERTIFIKASI';
-        $depot->certificate_notes = 'Ditolak Dinkes: ' . $request->input('rejection_reason', 'Dokumen belum memenuhi syarat baku mutu Permenkes.');
+        $depot->certificate_notes = 'Ditolak Dinkes: ' . $request->input('rejection_reason', 'Dokumen belum memenuhi syarat baku mutu Permenkes. Silakan perbaiki dan unggah ulang sertifikat Anda.');
         $depot->save();
 
-        return back()->with('error', "Pengajuan sertifikasi depot '{$depot->name}' ditolak.");
+        return back()->with('error', "Pengajuan sertifikasi depot '{$depot->name}' telah ditolak dan notifikasi penolakan dikirim ke dashboard depot.");
     }
 
     /**

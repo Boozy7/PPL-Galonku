@@ -172,6 +172,10 @@ class DepotDashboardController extends Controller
         // Update data sertifikasi & dokumen lab pada depot
         $depot->certificate_document_path = '/storage/' . $path;
         $depot->certification_status = 'PROSES_RENEWAL'; // Mengubah status agar masuk ke antrean Dinkes
+        $depot->is_rejected = false;
+        if (empty($validated['notes']) && str_starts_with((string) $depot->certificate_notes, 'Ditolak Dinkes:')) {
+            $depot->certificate_notes = 'Dokumen perbaikan telah diunggah ulang oleh mitra depot.';
+        }
 
         if (!empty($validated['lab_name'])) {
             $depot->lab_name = $validated['lab_name'];

@@ -120,13 +120,6 @@
                         </button>
                     @endif
                 @endif
-                <form action="{{ route('orders.advance', $order->order_number) }}" method="POST">
-                    @csrf
-                    <button type="submit" title="Klik untuk simulasi tahap status berikutnya"
-                            class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] font-bold transition flex items-center gap-1 flex-shrink-0">
-                        <span>{{ $statusBanner['btn'] }}</span>
-                    </button>
-                </form>
             </div>
         </div>
 
