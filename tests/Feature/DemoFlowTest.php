@@ -15,12 +15,11 @@ class DemoFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_full_end_to_end_demo_flow_works_without_errors(): void
+    public function test_guest_cannot_access_protected_routes(): void
     {
         $this->seed();
-        Storage::fake('public');
 
-        // 0. Guest hanya bisa lihat beranda & detail depot, tidak bisa order / cek antrean / lapor (redirect ke /login)
+        // Guest hanya bisa lihat beranda & detail depot, tidak bisa order / cek antrean / lapor (redirect ke /login)
         $this->get('/login')->assertStatus(200);
         $this->get('/register')->assertStatus(200);
         $this->get('/depot/login')->assertStatus(200);
@@ -30,6 +29,12 @@ class DemoFlowTest extends TestCase
         $this->get('/lapor')->assertRedirect('/login');
         $this->get('/antrean')->assertRedirect('/login');
         $this->get('/order/1')->assertRedirect('/login');
+    }
+
+    public function test_full_end_to_end_demo_flow_works_without_errors(): void
+    {
+        $this->seed();
+        Storage::fake('public');
 
         // 1. Warga Login
         $res = $this->post('/authenticate', [
